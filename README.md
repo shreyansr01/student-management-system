@@ -21,11 +21,11 @@
 
 ## Features
 
-- **Student Records:** Add, view, update, and delete student records backed by MySQL.
+- **Student Records:** Add, view, update (press `Enter` to keep current values), and delete (with preview and `[y/N]` confirmation) records backed by MySQL.
+- **Cancelable Prompts:** Leave any input prompt blank to cancel and return to the menu.
 - **Flexible Search:** Query records by ID, partial name (`LIKE`), or letter grade.
 - **SQL Analytics:** Grade distributions with percentage shares, age-range filters, summary stats, and top performers.
-- **Input Validation:** Strict type and boundary checks on names, ages (5–120), and letter grades.
-- **Parameterized Queries:** All SQL queries use `PreparedStatement` to prevent SQL injection.
+- **Input Validation & SQL Safety:** Strict checks on names, ages (5–120), and letter grades, with `PreparedStatement` for all queries.
 
 ---
 

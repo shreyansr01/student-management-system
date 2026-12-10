@@ -62,13 +62,30 @@ public class ConsoleUI
 
     public void addStudent()
     {
-        out.println("\n--- Add Student ---");
-        String name = promptName("Name: ");
-        int age = promptAge("Age (5-120): ");
-        String grade = promptGrade("Grade (O, E, A, B, C, D, F): ");
+        out.println("\n--- Add Student (leave blank to cancel) ---");
+        Optional<String> name = promptName("Name: ");
+        if (name.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
 
-        boolean added = manager.addStudent(name, age, grade);
-        out.println(added ? "Student '" + name + "' added." : "Failed to add student '" + name + "'.");
+        Optional<Integer> age = promptAge("Age (5-120): ");
+        if (age.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
+
+        Optional<String> grade = promptGrade("Grade (O, E, A, B, C, D, F): ");
+        if (grade.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
+
+        boolean added = manager.addStudent(name.get(), age.get(), grade.get());
+        out.println(added ? "Student '" + name.get() + "' added." : "Failed to add student '" + name.get() + "'.");
     }
 
     public void viewAllStudents()
@@ -80,8 +97,14 @@ public class ConsoleUI
 
     public void searchById()
     {
-        int id = promptId("\nEnter student ID: ");
-        Optional<Student> student = manager.findStudentById(id);
+        Optional<Integer> id = promptId("\nEnter student ID (blank to cancel): ");
+        if (id.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
+
+        Optional<Student> student = manager.findStudentById(id.get());
 
         if (student.isPresent())
         {
@@ -89,45 +112,92 @@ public class ConsoleUI
         }
         else
         {
-            out.println("No student found with ID: " + id);
+            out.println("No student found with ID: " + id.get());
         }
     }
 
     public void searchByName()
     {
-        String name = promptName("\nSearch name: ");
-        displayStudents(manager.searchByName(name));
+        Optional<String> name = promptName("\nSearch name (blank to cancel): ");
+        if (name.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
+        displayStudents(manager.searchByName(name.get()));
     }
 
     public void searchByGrade()
     {
-        String grade = promptGrade("\nSearch grade (O, E, A, B, C, D, F): ");
-        displayStudents(manager.searchByGrade(grade));
+        Optional<String> grade = promptGrade("\nSearch grade (O, E, A, B, C, D, F; blank to cancel): ");
+        if (grade.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
+        displayStudents(manager.searchByGrade(grade.get()));
     }
 
     public void removeStudentById()
     {
-        int id = promptId("\nStudent ID to delete: ");
-        boolean deleted = manager.deleteStudentById(id);
-        out.println(deleted ? "Student ID " + id + " deleted." : "No student found with ID " + id + ".");
+        Optional<Integer> id = promptId("\nStudent ID to delete (blank to cancel): ");
+        if (id.isEmpty())
+        {
+            out.println("Cancelled.");
+            return;
+        }
+
+        Optional<Student> student = manager.findStudentById(id.get());
+        if (student.isEmpty())
+        {
+            out.println("No student found with ID " + id.get() + ".");
+            return;
+        }
+
+        out.println(student.get());
+        if (!confirm("Delete this student? [y/N]: "))
+        {
+            out.println("Deletion cancelled.");
+            return;
+        }
+
+        boolean deleted = manager.deleteStudentById(id.get());
+        out.println(deleted ? "Student ID " + id.get() + " deleted." : "No student found with ID " + id.get() + ".");
     }
 
     public void updateStudentById()
     {
-        int id = promptId("\nStudent ID to update: ");
-        if (manager.findStudentById(id).isEmpty())
+        Optional<Integer> id = promptId("\nStudent ID to update (blank to cancel): ");
+        if (id.isEmpty())
         {
-            out.println("No student found with ID " + id + ".");
+            out.println("Cancelled.");
             return;
         }
 
-        out.println("\nEnter updated details:");
-        String newName = promptName("Name: ");
-        int newAge = promptAge("Age (5-120): ");
-        String newGrade = promptGrade("Grade (O, E, A, B, C, D, F): ");
+        Optional<Student> existing = manager.findStudentById(id.get());
+        if (existing.isEmpty())
+        {
+            out.println("No student found with ID " + id.get() + ".");
+            return;
+        }
 
-        boolean updated = manager.updateStudent(id, newName, newAge, newGrade);
-        out.println(updated ? "Student ID " + id + " updated." : "Failed to update student.");
+        Student current = existing.get();
+        out.println(current);
+        out.println("\nEnter updated details (leave blank to keep current):");
+
+        String newName = promptName("Name [" + current.name() + "]: ").orElse(current.name());
+        int newAge = promptAge("Age [" + current.age() + "] (5-120): ").orElse(current.age());
+        String newGrade = promptGrade("Grade [" + current.grade() + "] (O, E, A, B, C, D, F): ")
+                .orElse(current.grade());
+
+        if (newName.equals(current.name()) && newAge == current.age() && newGrade.equals(current.grade()))
+        {
+            out.println("No changes made.");
+            return;
+        }
+
+        boolean updated = manager.updateStudent(id.get(), newName, newAge, newGrade);
+        out.println(updated ? "Student ID " + id.get() + " updated." : "Failed to update student.");
     }
 
     public void generateGradeReport()
@@ -138,18 +208,31 @@ public class ConsoleUI
 
     public void generateAgeRangeReport()
     {
-        int minAge = promptAge("\nMinimum age (5-120): ");
-        int maxAge = promptAge("Maximum age (5-120): ");
-
-        while (minAge > maxAge)
+        out.println("\n--- Age Range (leave blank to cancel) ---");
+        while (true)
         {
-            out.println("Minimum age cannot exceed maximum age.");
-            minAge = promptAge("Minimum age (5-120): ");
-            maxAge = promptAge("Maximum age (5-120): ");
-        }
+            Optional<Integer> minAge = promptAge("Minimum age (5-120): ");
+            if (minAge.isEmpty())
+            {
+                out.println("Cancelled.");
+                return;
+            }
 
-        out.println("\n--- Age Range (" + minAge + " - " + maxAge + ") ---");
-        displayStudents(manager.getStudentsByAgeRange(minAge, maxAge));
+            Optional<Integer> maxAge = promptAge("Maximum age (5-120): ");
+            if (maxAge.isEmpty())
+            {
+                out.println("Cancelled.");
+                return;
+            }
+
+            if (minAge.get() <= maxAge.get())
+            {
+                out.println("\n--- Age Range (" + minAge.get() + " - " + maxAge.get() + ") ---");
+                displayStudents(manager.getStudentsByAgeRange(minAge.get(), maxAge.get()));
+                return;
+            }
+            out.println("Minimum age cannot exceed maximum age.");
+        }
     }
 
     public void generateSummaryStatisticsReport()
@@ -230,40 +313,45 @@ public class ConsoleUI
         out.println("-----------------------");
     }
 
-    private int promptId(String prompt)
+    private Optional<Integer> promptId(String prompt)
     {
         return promptInt(prompt, InputValidator::isValidId, "ID must be a positive integer.");
     }
 
-    private int promptAge(String prompt)
+    private Optional<Integer> promptAge(String prompt)
     {
         return promptInt(prompt, InputValidator::isValidAge, "Age must be between 5 and 120.");
     }
 
-    private String promptName(String prompt)
+    private Optional<String> promptName(String prompt)
     {
-        return promptString(prompt, InputValidator::isValidName, "Invalid name. Letters and spaces only.").trim();
+        return promptString(prompt, InputValidator::isValidName, "Invalid name. Letters and spaces only.")
+                .map(String::trim);
     }
 
-    private String promptGrade(String prompt)
+    private Optional<String> promptGrade(String prompt)
     {
         return promptString(prompt, InputValidator::isValidGrade, "Invalid grade. Allowed: O, E, A, B, C, D, F.")
-                .trim()
-                .toUpperCase();
+                .map(value -> value.trim().toUpperCase());
     }
 
-    private int promptInt(String prompt, IntPredicate validator, String errorMessage)
+    private Optional<Integer> promptInt(String prompt, IntPredicate validator, String errorMessage)
     {
         while (true)
         {
             out.print(prompt);
-            String raw = readLineOrThrow();
+            String trimmed = readLineOrThrow().trim();
+            if (trimmed.isEmpty())
+            {
+                return Optional.empty();
+            }
+
             try
             {
-                int value = Integer.parseInt(raw.trim());
+                int value = Integer.parseInt(trimmed);
                 if (validator.test(value))
                 {
-                    return value;
+                    return Optional.of(value);
                 }
                 out.println(errorMessage);
             }
@@ -274,17 +362,39 @@ public class ConsoleUI
         }
     }
 
-    private String promptString(String prompt, Predicate<String> validator, String errorMessage)
+    private Optional<String> promptString(String prompt, Predicate<String> validator, String errorMessage)
     {
         while (true)
         {
             out.print(prompt);
             String raw = readLineOrThrow();
+            if (raw.trim().isEmpty())
+            {
+                return Optional.empty();
+            }
             if (validator.test(raw))
             {
-                return raw;
+                return Optional.of(raw);
             }
             out.println(errorMessage);
+        }
+    }
+
+    private boolean confirm(String prompt)
+    {
+        while (true)
+        {
+            out.print(prompt);
+            String answer = readLineOrThrow().trim().toLowerCase();
+            if (answer.isEmpty() || answer.equals("n") || answer.equals("no"))
+            {
+                return false;
+            }
+            if (answer.equals("y") || answer.equals("yes"))
+            {
+                return true;
+            }
+            out.println("Please enter 'y' or 'n'.");
         }
     }
 
