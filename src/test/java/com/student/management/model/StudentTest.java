@@ -10,17 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Student Model Tests")
 class StudentTest
 {
-
     @Test
-    @DisplayName("Constructor and getters assign and return properties accurately")
-    void testConstructorAndGetters()
+    @DisplayName("Record components assign and return properties accurately")
+    void testRecordComponents()
     {
         Student student = new Student(101, "Jane Doe", 22, "A");
 
-        assertEquals(101, student.getId());
-        assertEquals("Jane Doe", student.getName());
-        assertEquals(22, student.getAge());
-        assertEquals("A", student.getGrade());
+        assertEquals(101, student.id());
+        assertEquals("Jane Doe", student.name());
+        assertEquals(22, student.age());
+        assertEquals("A", student.grade());
     }
 
     @Test

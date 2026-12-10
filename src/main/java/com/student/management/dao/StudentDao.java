@@ -1,6 +1,7 @@
 package com.student.management.dao;
 
 import com.student.management.model.Student;
+import com.student.management.model.SummaryStatistics;
 import com.student.management.util.DBConnection;
 
 import java.sql.Connection;
@@ -11,12 +12,24 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Data Access Object for persisting and querying student records in the database.
  */
 public class StudentDao
 {
+    private static final String GRADE_ORDER_CASE = """
+            CASE grade
+                WHEN 'O' THEN 7
+                WHEN 'E' THEN 6
+                WHEN 'A' THEN 5
+                WHEN 'B' THEN 4
+                WHEN 'C' THEN 3
+                WHEN 'D' THEN 2
+                WHEN 'F' THEN 1
+                ELSE 0
+            END DESC""";
 
     /**
      * Inserts a new student record into the database.
@@ -24,7 +37,7 @@ public class StudentDao
      * @param name  student full name
      * @param age   student age
      * @param grade letter grade
-     * @return true if inserted successfully, false otherwise
+     * @return true if inserted successfully
      */
     public boolean addStudent(String name, int age, String grade)
     {
@@ -39,8 +52,7 @@ public class StudentDao
         }
         catch (SQLException e)
         {
-            System.err.println("Database error adding student: " + e.getMessage());
-            return false;
+            throw new DataAccessException("Failed to add student record.", e);
         }
     }
 
@@ -62,21 +74,21 @@ public class StudentDao
             {
                 students.add(mapRow(rs));
             }
+            return students;
         }
         catch (SQLException e)
         {
-            System.err.println("Database error fetching all students: " + e.getMessage());
+            throw new DataAccessException("Failed to fetch all student records.", e);
         }
-        return students;
     }
 
     /**
      * Finds a single student by identifier.
      *
      * @param id student unique identifier
-     * @return matching Student entity, or null if not found
+     * @return Optional containing the Student if found
      */
-    public Student getStudentById(int id)
+    public Optional<Student> getStudentById(int id)
     {
         String sql = "SELECT id, name, age, grade FROM students WHERE id = ?";
         try (Connection conn = DBConnection.getConnection();
@@ -87,15 +99,15 @@ public class StudentDao
             {
                 if (rs.next())
                 {
-                    return mapRow(rs);
+                    return Optional.of(mapRow(rs));
                 }
+                return Optional.empty();
             }
         }
         catch (SQLException e)
         {
-            System.err.println("Database error searching student by ID: " + e.getMessage());
+            throw new DataAccessException("Failed to fetch student by ID: " + id, e);
         }
-        return null;
     }
 
     /**
@@ -106,26 +118,26 @@ public class StudentDao
      */
     public List<Student> getStudentsByName(String nameQuery)
     {
-        String sql = "SELECT id, name, age, grade FROM students WHERE name LIKE ?";
+        String sql = "SELECT id, name, age, grade FROM students WHERE name LIKE ? ESCAPE '\\\\'";
         List<Student> students = new ArrayList<>();
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql))
         {
-            ps.setString(1, "%" + nameQuery + "%");
+            ps.setString(1, "%" + escapeLikePattern(nameQuery) + "%");
             try (ResultSet rs = ps.executeQuery())
             {
                 while (rs.next())
                 {
                     students.add(mapRow(rs));
                 }
+                return students;
             }
         }
         catch (SQLException e)
         {
-            System.err.println("Database error searching students by name: " + e.getMessage());
+            throw new DataAccessException("Failed to search students by name.", e);
         }
-        return students;
     }
 
     /**
@@ -149,20 +161,20 @@ public class StudentDao
                 {
                     students.add(mapRow(rs));
                 }
+                return students;
             }
         }
         catch (SQLException e)
         {
-            System.err.println("Database error searching students by grade: " + e.getMessage());
+            throw new DataAccessException("Failed to search students by grade.", e);
         }
-        return students;
     }
 
     /**
      * Deletes a student by identifier.
      *
      * @param id student unique identifier
-     * @return true if deleted, false otherwise
+     * @return true if deleted, false if no matching record existed
      */
     public boolean deleteStudentById(int id)
     {
@@ -175,8 +187,7 @@ public class StudentDao
         }
         catch (SQLException e)
         {
-            System.err.println("Database error deleting student: " + e.getMessage());
-            return false;
+            throw new DataAccessException("Failed to delete student with ID: " + id, e);
         }
     }
 
@@ -187,7 +198,7 @@ public class StudentDao
      * @param newName  updated name
      * @param newAge   updated age
      * @param newGrade updated letter grade
-     * @return true if updated, false otherwise
+     * @return true if updated, false if no matching record existed
      */
     public boolean updateStudent(int id, String newName, int newAge, String newGrade)
     {
@@ -203,8 +214,7 @@ public class StudentDao
         }
         catch (SQLException e)
         {
-            System.err.println("Database error updating student: " + e.getMessage());
-            return false;
+            throw new DataAccessException("Failed to update student with ID: " + id, e);
         }
     }
 
@@ -215,23 +225,8 @@ public class StudentDao
      */
     public Map<String, Integer> getGradeDistribution()
     {
+        String sql = "SELECT grade, COUNT(*) AS count FROM students GROUP BY grade ORDER BY " + GRADE_ORDER_CASE;
         Map<String, Integer> gradeCount = new LinkedHashMap<>();
-        String sql = """
-                SELECT grade, COUNT(*) AS count
-                FROM students
-                GROUP BY grade
-                ORDER BY
-                    CASE grade
-                        WHEN 'O' THEN 7
-                        WHEN 'E' THEN 6
-                        WHEN 'A' THEN 5
-                        WHEN 'B' THEN 4
-                        WHEN 'C' THEN 3
-                        WHEN 'D' THEN 2
-                        WHEN 'F' THEN 1
-                        ELSE 0
-                    END DESC;
-                """;
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -241,12 +236,12 @@ public class StudentDao
             {
                 gradeCount.put(rs.getString("grade"), rs.getInt("count"));
             }
+            return gradeCount;
         }
         catch (SQLException e)
         {
-            System.err.println("Database error fetching grade distribution: " + e.getMessage());
+            throw new DataAccessException("Failed to fetch grade distribution.", e);
         }
-        return gradeCount;
     }
 
     /**
@@ -272,61 +267,61 @@ public class StudentDao
                 {
                     students.add(mapRow(rs));
                 }
+                return students;
             }
         }
         catch (SQLException e)
         {
-            System.err.println("Database error filtering by age range: " + e.getMessage());
+            throw new DataAccessException("Failed to filter students by age range.", e);
         }
-        return students;
     }
 
     /**
-     * Returns the total count of students currently enrolled.
+     * Fetches aggregate count, average age, and grade breakdown using a single shared connection.
      *
-     * @return total student count
+     * @return summary statistics snapshot
      */
-    public int getTotalStudentCount()
+    public SummaryStatistics getSummaryStatistics()
     {
-        String sql = "SELECT COUNT(*) AS total FROM students";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery())
-        {
-            if (rs.next())
-            {
-                return rs.getInt("total");
-            }
-        }
-        catch (SQLException e)
-        {
-            System.err.println("Database error counting students: " + e.getMessage());
-        }
-        return 0;
-    }
+        String summarySql = "SELECT COUNT(*) AS total, COALESCE(AVG(age), 0.0) AS avg_age FROM students";
+        String distSql = "SELECT grade, COUNT(*) AS count FROM students GROUP BY grade ORDER BY " + GRADE_ORDER_CASE;
 
-    /**
-     * Computes the average age of enrolled students.
-     *
-     * @return average age
-     */
-    public double getAverageAge()
-    {
-        String sql = "SELECT AVG(age) AS avg_age FROM students";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery())
+        try (Connection conn = DBConnection.getConnection())
         {
-            if (rs.next())
+            int total = 0;
+            double averageAge = 0.0;
+
+            try (PreparedStatement ps = conn.prepareStatement(summarySql);
+                 ResultSet rs = ps.executeQuery())
             {
-                return rs.getDouble("avg_age");
+                if (rs.next())
+                {
+                    total = rs.getInt("total");
+                    averageAge = rs.getDouble("avg_age");
+                }
             }
+
+            if (total == 0)
+            {
+                return new SummaryStatistics(0, 0.0, Map.of());
+            }
+
+            Map<String, Integer> gradeCount = new LinkedHashMap<>();
+            try (PreparedStatement ps = conn.prepareStatement(distSql);
+                 ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    gradeCount.put(rs.getString("grade"), rs.getInt("count"));
+                }
+            }
+
+            return new SummaryStatistics(total, averageAge, gradeCount);
         }
         catch (SQLException e)
         {
-            System.err.println("Database error computing average age: " + e.getMessage());
+            throw new DataAccessException("Failed to compute summary statistics.", e);
         }
-        return 0.0;
     }
 
     /**
@@ -337,24 +332,14 @@ public class StudentDao
      */
     public List<Student> getTopPerformers(int limit)
     {
-        String sql = """
-                SELECT id, name, age, grade
-                FROM students
-                ORDER BY
-                    CASE grade
-                        WHEN 'O' THEN 7
-                        WHEN 'E' THEN 6
-                        WHEN 'A' THEN 5
-                        WHEN 'B' THEN 4
-                        WHEN 'C' THEN 3
-                        WHEN 'D' THEN 2
-                        WHEN 'F' THEN 1
-                        ELSE 0
-                    END DESC
-                LIMIT ?;
-                """;
+        if (limit <= 0)
+        {
+            return List.of();
+        }
 
+        String sql = "SELECT id, name, age, grade FROM students ORDER BY " + GRADE_ORDER_CASE + " LIMIT ?";
         List<Student> topPerformers = new ArrayList<>();
+
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql))
         {
@@ -365,16 +350,24 @@ public class StudentDao
                 {
                     topPerformers.add(mapRow(rs));
                 }
+                return topPerformers;
             }
         }
         catch (SQLException e)
         {
-            System.err.println("Database error fetching top performers: " + e.getMessage());
+            throw new DataAccessException("Failed to fetch top performers.", e);
         }
-        return topPerformers;
     }
 
-    private Student mapRow(ResultSet rs) throws SQLException
+    private static String escapeLikePattern(String input)
+    {
+        return input
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+    }
+
+    private static Student mapRow(ResultSet rs) throws SQLException
     {
         return new Student(
                 rs.getInt("id"),

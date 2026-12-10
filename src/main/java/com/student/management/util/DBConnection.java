@@ -44,7 +44,7 @@ public class DBConnection
         String username = props.getProperty("db.username");
         String password = props.getProperty("db.password");
 
-        if (url == null || username == null || password == null)
+        if (url == null || url.isBlank() || username == null || username.isBlank() || password == null)
         {
             throw new SQLException("Database credentials are missing in database.properties.");
         }

@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("InputValidator Tests")
@@ -108,6 +110,27 @@ class InputValidatorTest
         void testInvalidIds(int id)
         {
             assertFalse(InputValidator.isValidId(id));
+        }
+    }
+
+    @Nested
+    @DisplayName("Normalization")
+    class NormalizationTests
+    {
+        @Test
+        @DisplayName("normalizeName trims valid names and rejects invalid ones")
+        void testNormalizeName()
+        {
+            assertEquals("Jane Doe", InputValidator.normalizeName("  Jane Doe  "));
+            assertThrows(IllegalArgumentException.class, () -> InputValidator.normalizeName("Jane123"));
+        }
+
+        @Test
+        @DisplayName("normalizeGrade trims and uppercases valid grades and rejects invalid ones")
+        void testNormalizeGrade()
+        {
+            assertEquals("A", InputValidator.normalizeGrade("  a "));
+            assertThrows(IllegalArgumentException.class, () -> InputValidator.normalizeGrade("Z"));
         }
     }
 }
