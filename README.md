@@ -90,6 +90,4 @@ mvn test
 
 ---
 
-## Author
-
-**Shreyan Sardar** — [Portfolio](https://shreyansr.vercel.app/) · [GitHub](https://github.com/shreyansr01) · [LinkedIn](https://www.linkedin.com/in/shreyansardar/)
+Built by Shreyan Sardar: [Portfolio](https://shreyansr.vercel.app/) | [GitHub](https://github.com/shreyansr01) | [LinkedIn](https://www.linkedin.com/in/shreyansardar/)
