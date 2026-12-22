@@ -2,8 +2,6 @@
 
 > Console-based Java application for managing student records and generating SQL analytics with MySQL and JDBC.
 
----
-
 <div align="center">
 
 | Main Dashboard | Student Lookup |
